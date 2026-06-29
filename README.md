@@ -20,6 +20,28 @@ pm2 logs cashy
 pm2 save                    # persist across reboots (with: pm2 startup)
 ```
 
+## Deploy on Render
+
+This folder is a self-contained repo (`render.yaml` included). Steps:
+
+1. **Push this `cashy` folder to its own GitHub repo** (see commands below).
+2. In Render: **New → Web Service** → connect the repo. Render reads `render.yaml`, or set:
+   - Build command: `npm install`
+   - Start command: `npm start`
+   - Health check path: `/health`
+3. Deploy. Render injects `PORT`; the server already uses it and binds `0.0.0.0`.
+
+**Free tier note:** the service sleeps after 15 min idle, so `node-cron` won't fire while
+asleep. The app pulls fresh data **on every wake/boot** (and on the ↻ button), so it
+self-heals when visited. For guaranteed scheduled pulls either upgrade to **Starter**
+(no sleep) or point a free external pinger (e.g. cron-job.org) at `/api/update` at draw
+times.
+
+**Data persistence:** Render's disk is ephemeral. The committed `data/cashpot_history.json`
+holds the full 2021→present history and ships with each deploy; runtime updates are
+re-pulled from the live sources after a restart, so nothing is lost. For updates that
+survive restarts, add a paid Render disk (see the commented block in `render.yaml`).
+
 ## Routes
 
 | Route | What it returns |
