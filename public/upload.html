@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cashy — My Documents</title>
+<style>
+  :root{ --bg:#0e1117; --panel:#161b22; --line:#2b323c; --ink:#e6edf3; --muted:#8b949e;
+         --accent:#1f6feb; --gold:#d4a017; --red:#f85149; --green:#2ea043; --greenbg:#12361f; }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+  header{padding:16px 22px;border-bottom:1px solid var(--line);background:var(--panel);
+         display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .dot{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--gold),#b9860f);display:grid;place-items:center;color:#1a1205;font-weight:800}
+  h1{font-size:17px;margin:0}
+  .who{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12.5px}
+  .chip{background:#21262d;border:1px solid var(--line);border-radius:20px;padding:4px 11px;color:var(--ink)}
+  button{font:inherit;border-radius:8px;cursor:pointer}
+  .ghost{background:transparent;color:var(--ink);border:1px solid var(--line);padding:7px 11px}
+  .wrap{max-width:860px;margin:0 auto;padding:24px 22px 60px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px}
+  h2{margin:0 0 6px;font-size:15px}
+  .note{color:var(--muted);font-size:12.5px}
+  .drop{margin-top:16px;border:1.5px dashed var(--line);border-radius:12px;padding:34px 20px;text-align:center;
+        transition:.15s;background:#0d1117;cursor:pointer}
+  .drop.drag{border-color:var(--accent);background:#0f1730}
+  .drop b{color:var(--accent)}
+  .drop .big{font-size:15px;margin-bottom:4px}
+  table{border-collapse:collapse;width:100%;margin-top:6px}
+  th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;font-size:13px}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
+  .status{font-size:11.5px;padding:3px 9px;border-radius:20px;font-weight:600}
+  .pending{background:#3a2d12;color:var(--gold)} .approved{background:var(--greenbg);color:#56d364}
+  .rejected{background:#3a1416;color:var(--red)}
+  .del{background:transparent;border:0;color:var(--muted);cursor:pointer;font-size:13px}
+  .del:hover{color:var(--red)}
+  .empty{color:var(--muted);text-align:center;padding:24px;font-size:13px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="dot">C</div><h1>Cashy · Documents</h1></div>
+    <div class="who"><span>Signed in as <span class="chip" id="whoName">…</span></span>
+      <a class="ghost" href="/account" style="text-decoration:none">Account</a>
+      <button class="ghost" id="signout">Sign out</button></div>
+  </header>
+
+  <div class="wrap">
+    <div class="panel">
+      <h2>Upload documents for review</h2>
+      <div class="note">Add files to submit them to an administrator for review. (UI demo — files are listed
+        locally for now; the upload API will be wired in later.)</div>
+      <div class="drop" id="drop">
+        <div class="big">Drag &amp; drop files here, or <b>browse</b></div>
+        <div class="note">PDF, images, spreadsheets, docs — any file</div>
+        <input id="file" type="file" multiple hidden>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>My submissions</h2>
+      <div class="note">Track the review status of everything you've submitted.</div>
+      <div id="list"></div>
+    </div>
+  </div>
+
+<script src="/auth.js"></script>
+<script>
+  const $=(id)=>document.getElementById(id);
+  const S = AUTH.require('user') || AUTH.session(); // users land here; admins allowed too (require() redirects anon)
+
+  const DOCS_KEY='cashy_docs';
+  const allDocs=()=>{ try{return JSON.parse(localStorage.getItem(DOCS_KEY))||[];}catch(e){return [];} };
+  const saveDocs=(d)=>localStorage.setItem(DOCS_KEY, JSON.stringify(d));
+  const fmtSize=(b)=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';
+  const fmtDate=(t)=>new Date(t).toLocaleString();
+
+  function init(){
+    $('whoName').textContent = S.name + (S.role==='admin'?' (admin)':'');
+    $('signout').onclick=()=>AUTH.signOut();
+    const drop=$('drop'), file=$('file');
+    drop.onclick=()=>file.click();
+    file.onchange=()=>{ addFiles(file.files); file.value=''; };
+    ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.add('drag');}));
+    ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,(e)=>{e.preventDefault();drop.classList.remove('drag');}));
+    drop.addEventListener('drop',(e)=>addFiles(e.dataTransfer.files));
+    render();
+  }
+
+  function addFiles(files){
+    if(!files || !files.length) return;
+    const docs=allDocs();
+    for(const f of files){
+      // TODO: API → POST /api/documents (multipart) ; for now store metadata only
+      docs.push({ id:'d'+Math.random().toString(36).slice(2,10),
+        name:f.name, size:f.size, type:f.type||'file',
+        owner:S.email, ownerName:S.name, ts:Date.now(), status:'Pending review' });
+    }
+    saveDocs(docs); render();
+  }
+  function removeDoc(id){ saveDocs(allDocs().filter(d=>d.id!==id)); render(); }
+
+  function render(){
+    const mine=allDocs().filter(d=>d.owner===S.email).sort((a,b)=>b.ts-a.ts);
+    if(!mine.length){ $('list').innerHTML='<div class="empty">No documents yet — upload one above.</div>'; return; }
+    const cls={'Pending review':'pending','Approved':'approved','Rejected':'rejected'};
+    let h='<table><thead><tr><th>Document</th><th>Size</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody>';
+    for(const d of mine){
+      h+=`<tr><td>${d.name}</td><td>${fmtSize(d.size)}</td><td>${fmtDate(d.ts)}</td>`+
+         `<td><span class="status ${cls[d.status]||'pending'}">${d.status}</span></td>`+
+         `<td><button class="del" title="Remove" onclick="removeDoc('${d.id}')">✕</button></td></tr>`;
+    }
+    $('list').innerHTML=h+'</tbody></table>';
+  }
+  window.removeDoc=removeDoc;
+
+  if (S) init();   // run after all declarations above are initialized
+</script>
+</body>
+</html>

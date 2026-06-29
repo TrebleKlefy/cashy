@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cashy — Cash Pot Day-of-Week Predictor</title>
+<style>
+  :root{
+    --bg:#0e1117; --panel:#161b22; --line:#2b323c; --ink:#e6edf3; --muted:#8b949e;
+    --green:#2ea043; --greenbg:#12361f; --red:#f85149; --redbg:#3a1416; --accent:#1f6feb; --gold:#d4a017;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+  header{padding:18px 22px;border-bottom:1px solid var(--line);background:var(--panel);
+         display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:19px}
+  .sub{color:var(--muted);font-size:12.5px;margin-top:3px}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px 22px 60px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:20px}
+  .panel h2{margin:0 0 14px;font-size:15px;font-weight:600}
+  .controls{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  input,select,button{font:inherit;background:#0d1117;color:var(--ink);border:1px solid var(--line);
+        border-radius:7px;padding:8px 11px}
+  button{background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer;font-weight:600}
+  button:hover{filter:brightness(1.1)}
+  button.ghost{background:transparent;color:var(--ink)}
+  .dow-badge{display:inline-block;padding:2px 9px;border-radius:20px;background:#21262d;color:var(--gold);font-weight:600}
+
+  .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px;margin-top:6px}
+  .slot{border:1px solid var(--line);border-radius:9px;padding:12px;background:#0d1117}
+  .slot h3{margin:0 0 9px;font-size:13px;color:var(--muted);font-weight:600;display:flex;justify-content:space-between}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{min-width:30px;text-align:center;padding:6px 8px;border-radius:7px;background:#21262d;font-weight:700;
+        font-variant-numeric:tabular-nums;position:relative}
+  .chip small{display:block;font-weight:400;font-size:9.5px;color:var(--muted);margin-top:1px}
+  .chip.hit{background:var(--greenbg);color:#56d364;border:1px solid var(--green)}
+  .actual{margin-top:9px;font-size:12px;color:var(--muted)}
+  .actual b{color:var(--ink)}
+  .actual .miss{color:var(--red);font-weight:700}
+  .actual .win{color:#56d364;font-weight:700}
+  .ball{margin-top:7px;font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 10px}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin:0 2px;border:1px solid #555}
+  .dot.white{background:#f0f3f6}.dot.gold{background:#d4a017;border-color:#d4a017}
+  .dot.on{background:#3fb950;border-color:#3fb950}.dot.off{background:#30363d}
+
+  .summary{display:flex;gap:26px;flex-wrap:wrap;margin-top:4px}
+  .stat{font-size:13px}
+  .stat b{font-size:24px;display:block;line-height:1.1}
+  .stat .lbl{color:var(--muted);font-size:11.5px}
+  .good{color:#56d364}.bad{color:var(--red)}.neutral{color:var(--gold)}
+  .note{color:var(--muted);font-size:12px;margin-top:10px}
+
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  th,td{border:1px solid var(--line);padding:5px 4px;text-align:center;font-size:12px}
+  th{background:#0d1117;color:var(--muted);font-weight:600;position:sticky;top:0}
+  td.num{background:#0d1117;color:var(--muted);font-weight:700}
+  td.cell{color:#0b0d10;font-weight:600;cursor:default}
+  th.activecol,td.activecol{outline:2px solid var(--gold);outline-offset:-2px}
+  .gridhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+  .legend{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11.5px}
+  .legend i{width:60px;height:10px;border-radius:3px;display:inline-block;
+            background:linear-gradient(90deg,#0d1117,#d4a017)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Cashy — Cash Pot Day-of-Week Predictor</h1>
+    <div class="sub" id="meta">loading data…</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span class="sub" id="whoAmI"></span>
+    <a class="ghost" href="/account" style="text-decoration:none">Account</a>
+    <button class="ghost" id="refresh" title="Pull the latest draws from the server now">↻ Refresh from server</button>
+    <button class="ghost" id="signout">Sign out</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="panel">
+    <h2>Document Reviews <span class="note" style="font-weight:400">· submitted by users (admin)</span></h2>
+    <div class="note">Documents users uploaded for review. (UI demo — reads local submissions; the review API comes later.)</div>
+    <div id="reviews" style="margin-top:10px"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Predict a date</h2>
+    <div class="controls">
+      <div class="field"><label for="date">Game date</label><input type="date" id="date"></div>
+      <div class="field"><label for="k">Numbers per draw</label>
+        <select id="k">
+          <option>1</option><option>2</option><option selected>3</option>
+          <option>4</option><option>5</option><option>6</option>
+          <option>7</option><option>8</option><option>9</option><option>10</option><option>11</option>
+        </select></div>
+      <div class="field"><label for="method">Method</label>
+        <select id="method"><option value="dowSlot">Day-of-week (per draw-time)</option></select></div>
+      <div class="field" id="basisField"><label for="basis">Day-of-week basis</label>
+        <select id="basis">
+          <option value="slot" selected>per draw-time</option>
+          <option value="all">all draws combined</option>
+        </select></div>
+      <button id="go">Predict &amp; check</button>
+      <button class="ghost" id="today">Latest day</button>
+    </div>
+    <div id="result"></div>
+  </div>
+
+  <div class="panel">
+    <h2>💰 Payout &amp; Expected Value calculator</h2>
+    <div class="note">Cash Pot payout per $10 staked: <b>base number 28×</b> ($280); <b>Mega ball +$700</b>; <b>Monsta +$300</b> (or +$1,000 with Mega). The site's own calculator only shows "what you'd win if you hit" — this also factors the 1-in-36 win chance and our measured ball odds to show the <b>real expected value and house edge</b>. (Every number 1–36 pays the same, so the pick doesn't change the math.)</div>
+    <div class="controls" style="margin-top:12px">
+      <div class="field"><label for="cBase">Base stake $</label><input id="cBase" type="number" value="100" min="0" step="any" style="width:110px"></div>
+      <div class="field"><label for="cB1">Ball 1 · Mega $</label><input id="cB1" type="number" value="0" min="0" step="any" style="width:110px"></div>
+      <div class="field"><label for="cB2">Ball 2 · Monsta $</label><input id="cB2" type="number" value="0" min="0" step="any" style="width:110px"></div>
+      <button id="calcGo">Calculate</button>
+    </div>
+    <div id="calcOut"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Dream → Number lookup <span class="note" style="font-weight:400">· traditional meanings (a dream tool, not a draw predictor)</span></h2>
+    <div class="controls">
+      <div class="field" style="flex:1;min-width:240px"><label for="dream">Type a dream or word — e.g. dog, money, fire, water</label>
+        <input type="text" id="dream" placeholder="dog"></div>
+      <button id="dreamgo">Look up</button>
+    </div>
+    <div id="dreamresult"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Backtest the whole dataset (honest walk-forward)</h2>
+    <p class="note" style="margin-top:0">For every stored date, predict using <b>only the draws that came before it</b>,
+      then check against the real result — no peeking. Uses the <b>"Predict from"</b> option above.</p>
+    <div class="controls" style="margin-bottom:6px">
+      <button id="backtest">Run full backtest</button>
+      <button id="compare" class="ghost">Compare all methods (noise filter)</button>
+      <span class="note" id="btstatus" style="margin:0"></span>
+    </div>
+    <div id="btresult"></div>
+    <div id="cmpresult"></div>
+  </div>
+
+  <div class="panel">
+    <div class="gridhead">
+      <h2 style="margin:0">Times each number played, by day of week</h2>
+      <div style="display:flex;gap:14px;align-items:center">
+        <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+          <label for="gridslot" style="margin:0">Draw-time</label>
+          <select id="gridslot"><option value="all">All draw-times</option></select>
+        </div>
+        <div class="legend">less <i></i> more</div>
+      </div>
+    </div>
+    <div style="overflow:auto;max-height:640px"><table id="grid"></table></div>
+    <div class="note">Cell = how many times that number was drawn on that weekday. The column for your selected
+      date's weekday is highlighted in gold.</div>
+  </div>
+
+</div>
+
+<script src="/auth.js"></script>
+<script>
+let D, MEAN, METHODS=[], METHOD_Z={};
+const DOW_ORDER = [1,2,3,4,5,6,0];
+const ABBR = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const $ = (id) => document.getElementById(id);
+const mname = (n) => MEAN && MEAN[n] ? MEAN[n].name : '';
+const methodLabel = (id) => (METHODS.find(m=>m.id===id)||{}).label || id;
+
+// dispatch: day-of-week stays client-side (with basis+colour); others hit the engine
+function runPredict(){
+  const m=$('method').value;
+  $('basisField').style.display = (m==='dowSlot') ? '' : 'none';
+  if(m==='dowSlot') predict(); else methodPredict(m);
+}
+
+async function methodPredict(method){
+  const date=$('date').value, k=+$('k').value; if(!date) return;
+  const d=await (await fetch(`/api/methods/predict?date=${date}&k=${k}&method=${method}`)).json();
+  const w=dowOf(date);
+  let html=`<p style="margin:14px 0 4px">Predicting <b>${date}</b> — method <b>${methodLabel(method)}</b> · top <b>${k}</b> per draw-time.</p><div class="slots">`;
+  for(const s of d.slots){
+    const a=s.actual;
+    html+=`<div class="slot"><h3><span>${s.slot}</span></h3><div class="chips">`;
+    for(const n of s.picks) html+=`<span class="chip ${a!=null&&n===a?'hit':''}" title="${n} — ${mname(n)}">${n}<small>${mname(n)||''}</small></span>`;
+    html+='</div>';
+    html+= a!=null ? `<div class="actual">actual: <b>${a}</b> — ${s.hit?'<span class="win">MATCH ✓</span>':'<span class="miss">no match</span>'}</div>` : '<div class="actual">no result yet</div>';
+    html+=ballLine(s.slot,w,date)+'</div>';
+  }
+  html+='</div>';
+  if(d.scored>0){
+    const zb = METHOD_Z[method]!=null ? ` · backtest z=${METHOD_Z[method]} (${Math.abs(METHOD_Z[method])>=1.96?'<span class="good">signal</span>':'<span class="neutral">noise</span>'})` : ' · run the noise filter below to see its true accuracy';
+    html+=`<div class="summary" style="margin-top:16px"><div class="stat"><b class="${d.matched>0?'good':'bad'}">${d.matched}/${d.scored}</b><span class="lbl">draw-times matched</span></div><div class="stat"><b class="neutral">${d.randomExpectation}</b><span class="lbl">random expectation</span></div></div>`;
+    html+=`<div class="note">A single day is noisy${zb}.</div>`;
+  } else html+='<div class="note">No results yet — forward prediction.</div>';
+  $('result').innerHTML=html; buildGrid(w);
+}
+
+async function renderCompare(){
+  const st=$('btstatus'); st.textContent='comparing methods…';
+  const k=+$('k').value;
+  const d=await (await fetch(`/api/methods/compare?k=${k}`)).json();
+  d.rows.forEach(r=>{METHOD_Z[r.id]=r.z;});
+  let h=`<p class="note" style="margin:10px 0">Walk-forward over ${d.predictions.toLocaleString()} predictions · top-${k} per draw-time · random baseline ${(d.randomBaseline*100).toFixed(1)}%. `+
+        `<b>z is the noise filter</b>: |z|≥1.96 = real edge, otherwise noise.</p>`;
+  h+='<table style="width:auto;min-width:520px"><thead><tr><th>method</th><th>hit@'+k+'</th><th>z</th><th>verdict</th></tr></thead><tbody>';
+  for(const r of d.rows){
+    const sig=Math.abs(r.z)>=1.96;
+    h+=`<tr><td style="text-align:left">${methodLabel(r.id)}</td><td><b>${(r.hitRate*100).toFixed(1)}%</b></td>`+
+       `<td class="${sig?'good':'neutral'}">${r.z.toFixed(2)}</td><td class="${sig?'good':'neutral'}">${sig?'SIGNAL':'noise'}</td></tr>`;
+  }
+  h+='</tbody></table><p class="note" style="margin-top:10px">All methods sit at the random baseline (no z near 2) — single-day wins like 2/5 are luck, not skill. This is the honest filter.</p>';
+  $('cmpresult').innerHTML=h; st.textContent='';
+}
+
+async function dreamLookup(){
+  const q=$('dream').value.trim(); if(!q){$('dreamresult').innerHTML='';return;}
+  const res=await (await fetch('/api/dream?q='+encodeURIComponent(q))).json();
+  if(!res.length){$('dreamresult').innerHTML=`<div class="note">No match in the chart for "${q}".</div>`;return;}
+  let h='<div class="slots">';
+  for(const r of res.slice(0,9)){
+    h+=`<div class="slot"><h3><span>${r.n} — ${r.name}</span></h3>`+
+       `<div class="note" style="margin:0">matched: ${r.matched.join(', ')}</div>`+
+       `<button class="ghost" style="margin-top:8px;padding:4px 9px;font-size:12px" onclick="showRelated(${r.n})">related numbers</button>`+
+       `<div id="rel-${r.n}"></div></div>`;
+  }
+  $('dreamresult').innerHTML=h+'</div>';
+}
+async function showRelated(n){
+  const res=await (await fetch('/api/related?n='+n)).json();
+  const c=res.connections;
+  const chips=(arr)=>(arr&&arr.length)?arr.map(x=>`<b>${x.n}</b> ${x.name}`).join(', '):'—';
+  let h='<div class="note" style="margin-top:6px">';
+  if(c){
+    h+=`<div><span style="color:var(--gold)">Soulmate:</span> ${chips(c.soulmate)}</div>`+
+       `<div><span style="color:var(--gold)">Friend:</span> ${chips(c.friend)}</div>`+
+       `<div><span style="color:var(--gold)">Other mates:</span> ${chips(c.other)}</div>`+
+       `<div style="margin-top:4px">Plays with: ${chips(c.playsWith)}</div>`+
+       `<div style="margin-top:4px;font-style:italic">(official booklet pairings — reference, not a predictor)</div>`;
+  } else {
+    h+=res.related.map(x=>`<b>${x.n}</b> ${x.name}`).join(', ')||'none';
+  }
+  document.getElementById('rel-'+n).innerHTML=h+'</div>';
+}
+
+function dowOf(iso){const [y,m,d]=iso.split('-').map(Number);return new Date(Date.UTC(y,m-1,d)).getUTCDay();}
+function rankNumbers(weekday, slot){
+  const counts = slot==='all' ? D.dowGrid[weekday] : D.dowSlotGrid[slot][weekday];
+  return D.numbers.map(n=>({n, c:counts[n]})).sort((a,b)=> b.c-a.c || a.n-b.n);
+}
+
+function predict(){
+  const date = $('date').value; if(!date) return;
+  const K = +$('k').value, basis = $('basis').value, weekday = dowOf(date);
+  const actual = D.actuals[date] || null;
+  let html = `<p style="margin:14px 0 4px">Predicting <b>${date}</b> — a <span class="dow-badge">${D.dowNames[weekday]}</span>`+
+             ` · top <b>${K}</b> ${basis==='slot'?'per draw-time':'overall'} by ${D.dowNames[weekday]} history.</p>`;
+  let totalHits=0, slotsWithActual=0;
+
+  if(basis==='slot'){
+    html += '<div class="slots">';
+    for(const slot of D.slots){
+      const ranked = rankNumbers(weekday, slot).slice(0,K);
+      const act = actual ? actual[slot] : undefined;
+      const hit = act!=null && ranked.some(r=>r.n===act);
+      if(act!=null) slotsWithActual++; if(hit) totalHits++;
+      html += `<div class="slot"><h3><span>${slot}</span></h3><div class="chips">`;
+      for(const r of ranked) html += `<span class="chip ${act!=null&&r.n===act?'hit':''}" title="${r.n} — ${mname(r.n)} (${r.c}×)">${r.n}<small>${mname(r.n)||r.c+'×'}</small></span>`;
+      html += '</div>';
+      html += act!=null
+        ? `<div class="actual">actual: <b>${act}</b> — ${hit?'<span class="win">MATCH ✓</span>':'<span class="miss">no match</span>'}</div>`
+        : '<div class="actual">no result on file yet</div>';
+      html += ballLine(slot, weekday, date);   // additive: mega + monsta ball colours
+      html += '</div>';
+    }
+    html += '</div>';
+  } else {
+    const ranked = rankNumbers(weekday,'all').slice(0,K);
+    const dayNums = actual ? Object.values(actual) : [];
+    const matched = ranked.filter(r=>dayNums.includes(r.n)).map(r=>r.n);
+    html += '<div class="slots"><div class="slot" style="grid-column:1/-1"><h3><span>Hot numbers for the day (any draw-time)</span></h3><div class="chips">';
+    for(const r of ranked) html += `<span class="chip ${dayNums.includes(r.n)?'hit':''}" title="${r.n} — ${mname(r.n)} (${r.c}×)">${r.n}<small>${mname(r.n)||r.c+'×'}</small></span>`;
+    html += '</div>';
+    if(actual){ slotsWithActual=6; totalHits=matched.length;
+      html += `<div class="actual">day's actual numbers: <b>${D.slots.map(s=>actual[s]).join(', ')}</b><br>matched ${matched.length} of ${K} picks`+(matched.length?` (${matched.join(', ')})`:'')+'</div>';
+    } else html += '<div class="actual">no results on file for this date yet</div>';
+    html += '</div></div>';
+  }
+
+  if(slotsWithActual>0){
+    html += `<div class="summary" style="margin-top:16px">
+      <div class="stat"><b class="${totalHits>0?'good':'bad'}">${totalHits}${basis==='slot'?'/6':''}</b><span class="lbl">${basis==='slot'?'draw-times matched':'picks that hit'}</span></div>
+      <div class="stat"><b class="neutral">${(basis==='slot'?(K/36*6):(K/36)).toFixed(2)}</b><span class="lbl">random expectation</span></div></div>`;
+    html += `<div class="note">"Match" = a predicted number equals the actual winning number. Beating the random expectation <i>consistently</i> is the real test.</div>`;
+  } else html += `<div class="note">This date has no stored results, so these are forward predictions only.</div>`;
+
+  $('result').innerHTML = html;
+  buildGrid(weekday);
+}
+
+// additive: predicted Mega Ball (white/gold) + Monsta Ball (on/off) for a slot+weekday
+function ballLine(slot, weekday, date){
+  if(!D.megaGrid) return '';
+  const mg=D.megaGrid[slot][weekday], mo=D.monstaGrid[slot][weekday];
+  const megaPick = mg.gold>mg.white ? 'gold':'white';
+  const monstaPick = mo['1']>mo['0'] ? 1:0;
+  const ca = D.colorActuals && D.colorActuals[date] && D.colorActuals[date][slot];
+  const megaPct = Math.round(mg[megaPick]/((mg.white+mg.gold)||1)*100);
+  let mega = `mega: <span class="dot ${megaPick}"></span>${megaPick} (${megaPct}%)`;
+  if(ca && ca.mega!=null){ const ok=ca.mega===megaPick;
+    mega += ` · actual <span class="dot ${ca.mega}"></span>${ca.mega} ${ok?'<span class="win">✓</span>':'<span class="miss">✗</span>'}`; }
+  let monsta = `monsta: <span class="dot ${monstaPick?'on':'off'}"></span>${monstaPick?'on':'off'}`;
+  if(ca && ca.monsta!=null){ const ok=ca.monsta===monstaPick;
+    monsta += ` · actual <span class="dot ${ca.monsta?'on':'off'}"></span>${ca.monsta?'on':'off'} ${ok?'<span class="win">✓</span>':'<span class="miss">✗</span>'}`; }
+  return `<div class="ball"><span>${mega}</span><span>${monsta}</span></div>`;
+}
+function maxOf(c){let m=0;for(const n of D.numbers)m=Math.max(m,c[n]);return m||1;}
+function heat(v,max){const t=v/max,c0=[13,17,23],c1=[212,160,23];
+  return `rgb(${Math.round(c0[0]+(c1[0]-c0[0])*t)},${Math.round(c0[1]+(c1[1]-c0[1])*t)},${Math.round(c0[2]+(c1[2]-c0[2])*t)})`;}
+function buildGrid(activeWeekday){
+  const slot = $('gridslot').value;
+  const get = (w)=> slot==='all' ? D.dowGrid[w] : D.dowSlotGrid[slot][w];
+  const colMax={}; for(const w of DOW_ORDER) colMax[w]=maxOf(get(w));
+  let h='<thead><tr><th>#</th>';
+  for(const w of DOW_ORDER) h+=`<th class="${w===activeWeekday?'activecol':''}">${ABBR[w]}</th>`;
+  h+='</tr></thead><tbody>';
+  for(const n of D.numbers){
+    h+=`<tr><td class="num">${n}</td>`;
+    for(const w of DOW_ORDER){const v=get(w)[n],dark=v/colMax[w]>0.55;
+      h+=`<td class="cell ${w===activeWeekday?'activecol':''}" style="background:${heat(v,colMax[w])};color:${dark?'#0b0d10':'#cfd6dd'}" title="${n} on ${D.dowNames[w]}: ${v} times">${v}</td>`;}
+    h+='</tr>';
+  }
+  h+='</tbody>'; $('grid').innerHTML=h;
+}
+
+function zeros7(){const a=[];for(let w=0;w<7;w++)a[w]=new Array(D.numbers[D.numbers.length-1]+1).fill(0);return a;}
+function runBacktest(basis,warmup){
+  const dates=Object.keys(D.actuals).sort(); const cAll=zeros7(),cSlot={}; for(const s of D.slots)cSlot[s]=zeros7();
+  const Ks=[1,2,3,4,5,6,7,8,9,10,11]; const hits={},dayAny={}; for(const k of Ks){hits[k]=0;dayAny[k]=0;}
+  let draws=0,days=0,di=0;
+  for(const date of dates){
+    const w=dowOf(date),act=D.actuals[date];
+    if(di>=warmup){ days++; const dayHit={}; for(const k of Ks)dayHit[k]=false;
+      for(const slot of D.slots){const a=act[slot]; if(a==null)continue;
+        const counts=basis==='all'?cAll[w]:cSlot[slot][w]; let rank=1;
+        for(const n of D.numbers){if(n===a)continue; if(counts[n]>counts[a]||(counts[n]===counts[a]&&n<a))rank++;}
+        draws++; for(const k of Ks)if(rank<=k){hits[k]++;dayHit[k]=true;}}
+      for(const k of Ks)if(dayHit[k])dayAny[k]++; }
+    for(const slot of D.slots){const a=act[slot]; if(a==null)continue; cAll[w][a]++; cSlot[slot][w][a]++;}
+    di++;
+  }
+  return {Ks,hits,dayAny,draws,days};
+}
+function renderBacktest(basis){
+  const status=$('btstatus'); status.textContent='running…';
+  setTimeout(()=>{
+    const warmup=180, r=runBacktest(basis,warmup), pd=(x)=>(x*100).toFixed(1)+'%';
+    let html=`<p class="note" style="margin:8px 0">Basis: <b>${basis==='slot'?'this weekday, per draw-time':'this weekday, all draws combined'}</b> · scored ${r.draws.toLocaleString()} draws across ${r.days.toLocaleString()} days (first ${warmup} days warm-up).</p>`;
+    html+=`<table style="width:auto;min-width:680px"><thead><tr><th>pick size (K)</th><th>per-draw hit</th><th>random</th><th>lift</th><th>days ≥1 hit</th><th>random</th><th>lift</th></tr></thead><tbody>`;
+    let best={k:0,lift:0};
+    for(const k of r.Ks){
+      const draw=r.hits[k]/r.draws,drawRnd=k/36,drawLift=draw/drawRnd;
+      const day=r.dayAny[k]/r.days,dayRnd=1-Math.pow(1-k/36,6),dayLift=day/dayRnd;
+      if(drawLift>best.lift)best={k,lift:drawLift};
+      const cls=(l)=>l>=1.05?'good':(l<=0.95?'bad':'neutral');
+      html+=`<tr><td class="num">${k}</td><td><b>${pd(draw)}</b></td><td style="color:var(--muted)">${pd(drawRnd)}</td><td class="${cls(drawLift)}">${drawLift.toFixed(2)}×</td><td><b>${pd(day)}</b></td><td style="color:var(--muted)">${pd(dayRnd)}</td><td class="${cls(dayLift)}">${dayLift.toFixed(2)}×</td></tr>`;
+    }
+    html+='</tbody></table>';
+    const verdict=best.lift>=1.10?`<span class="good">Beats random by ${((best.lift-1)*100).toFixed(0)}% at K=${best.k}.</span>`
+      :best.lift<=0.90?`<span class="bad">Worse than random — day-of-week history is not predictive.</span>`
+      :`<span class="neutral">Hugs the random baseline (lift ≈ 1.0). No real predictive edge — what a fair lottery looks like.</span>`;
+    html+=`<p class="note" style="margin-top:12px">Verdict: ${verdict}<br>"lift" = actual ÷ random. "days ≥1 hit" = fraction of days at least one of the six predictions lands.</p>`;
+    $('btresult').innerHTML=html; status.textContent='';
+  },30);
+}
+
+function applyData(){
+  $('meta').textContent = `${D.meta.totalDraws.toLocaleString()} draws · ${D.meta.from} → ${D.meta.to} · numbers ${D.meta.numbers[0]}–${D.meta.numbers[1]} · ${Object.keys(D.actuals).length.toLocaleString()} dates`;
+  const sel=$('gridslot');
+  if(!sel.dataset.filled){ for(const s of D.slots){const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);} sel.dataset.filled='1'; }
+  const di=$('date'); di.min=D.meta.from; di.max='2027-12-31';
+  if(!di.value) di.value=D.meta.to;
+}
+
+async function loadData(){
+  const [d, m, mm] = await Promise.all([
+    fetch('/api/data').then(r=>r.json()),
+    fetch('/api/meanings').then(r=>r.json()).catch(()=>null),
+    fetch('/api/methods').then(r=>r.json()).catch(()=>({methods:[]})),
+  ]);
+  D = d; MEAN = m; METHODS = mm.methods||[];
+  const sel=$('method');
+  if(!sel.dataset.filled){ sel.innerHTML=''; for(const x of METHODS){const o=document.createElement('option');o.value=x.id;o.textContent=x.label;sel.appendChild(o);} sel.dataset.filled='1'; }
+  applyData();
+  runPredict();
+  runCalc();
+}
+
+// ---- payout & expected-value calculator (ported from cashpotjamaica + our EV math) ----
+const PAYOUT_COMBOS = [
+  { b1:'White', b2:'White',  base:280, b1r:0,   b2r:0 },
+  { b1:'White', b2:'Monsta', base:280, b1r:0,   b2r:300 },
+  { b1:'Mega',  b2:'White',  base:280, b1r:700, b2r:0 },
+  { b1:'Mega',  b2:'Monsta', base:280, b1r:700, b2r:1000, best:true },
+];
+const money = (x) => '$' + Math.round(x).toLocaleString();
+function ballOdds(){
+  const mt = D.colorInfo && D.colorInfo.mega ? D.colorInfo.mega.total : {white:68,gold:32};
+  const ot = D.colorInfo && D.colorInfo.monsta ? D.colorInfo.monsta.total : {'0':50,'1':50};
+  const pMega = mt.gold / ((mt.white + mt.gold) || 1);
+  const pMonsta = (+ot['1']) / (((+ot['0']) + (+ot['1'])) || 1);
+  return { pMega, pMonsta };
+}
+// expected return per play for a given stake config, using P(win)=1/36 + ball odds
+function evFor(base, b1, b2){
+  const { pMega, pMonsta } = ballOdds();
+  const uB=base/10, u1=b1/10, u2=b2/10, pWin=1/36;
+  let evPayout=0;
+  for(const c of PAYOUT_COMBOS){
+    const pay = c.base*uB + c.b1r*u1 + c.b2r*u2;
+    const pCombo = (c.b1==='Mega'?pMega:1-pMega) * (c.b2==='Monsta'?pMonsta:1-pMonsta);
+    evPayout += pCombo*pay;
+  }
+  const cost = base+b1+b2;
+  const ev = pWin*evPayout;             // expected $ returned per play
+  return { cost, ev, edge: cost>0 ? 1-ev/cost : 0, retPct: cost>0 ? ev/cost : 0 };
+}
+function runCalc(){
+  // Mega/Monsta stakes are independent — any amount, no cap.
+  const base=Math.max(0,+$('cBase').value||0), b1=Math.max(0,+$('cB1').value||0), b2=Math.max(0,+$('cB2').value||0);
+  const uB=base/10,u1=b1/10,u2=b2/10, cost=base+b1+b2;
+  const { pMega, pMonsta } = ballOdds();
+
+  // payout-if-you-hit, per ball combo (like the source site)
+  let rows='';
+  let maxPay=0;
+  for(const c of PAYOUT_COMBOS){
+    const pay = c.base*uB + c.b1r*u1 + c.b2r*u2;
+    maxPay=Math.max(maxPay,pay);
+    const pCombo=(c.b1==='Mega'?pMega:1-pMega)*(c.b2==='Monsta'?pMonsta:1-pMonsta);
+    rows+=`<tr><td>${c.b1} + ${c.b2}${c.best?' <span class="role" style="color:var(--gold)">MAX</span>':''}</td>`+
+          `<td><b>${money(pay)}</b></td><td style="color:var(--muted)">${(pCombo*100).toFixed(0)}% of wins</td></tr>`;
+  }
+
+  // expected value
+  const here = evFor(base,b1,b2);
+  const baseOnly = evFor(base,0,0);
+  const edgeCls = (e)=> e>0.3?'bad':e>0.2?'neutral':'good';
+
+  let html = `<table style="width:auto;min-width:420px;margin-top:14px"><thead><tr><th style="text-align:left">If your number hits…</th><th>you receive</th><th>chance</th></tr></thead><tbody>${rows}</tbody></table>`;
+  html += `<div class="summary" style="margin-top:16px">
+    <div class="stat"><b class="neutral">${money(maxPay)}</b><span class="lbl">best payout (Mega+Monsta hit)</span></div>
+    <div class="stat"><b>${money(cost)}</b><span class="lbl">total cost / play</span></div>
+    <div class="stat"><b class="${edgeCls(here.edge)}">${(here.edge*100).toFixed(1)}%</b><span class="lbl">house edge (this bet)</span></div>
+    <div class="stat"><b>${money(here.ev)}</b><span class="lbl">expected return / play</span></div>
+  </div>`;
+  html += `<div class="note" style="margin-top:12px">`+
+    `Win chance is <b>1 in 36 (2.78%)</b> per number. Factoring that in, you get back about <b>${money(here.ev)}</b> for every <b>${money(cost)}</b> staked — a <b>${(here.edge*100).toFixed(1)}% house edge</b> (return ${(here.retPct*100).toFixed(1)}%). `+
+    (b1+b2>0
+      ? `<br>Base bet alone: <b>${(baseOnly.edge*100).toFixed(1)}%</b> edge. Adding the Mega/Monsta side bets <b class="${here.edge>baseOnly.edge?'bad':'good'}">${here.edge>baseOnly.edge?'raises':'lowers'}</b> the edge to ${(here.edge*100).toFixed(1)}% — the side bets need both your number AND the right ball, so they're longer odds.`
+      : `Adding Mega/Monsta side bets makes it worse, not better (try it).`)+
+    `<br><span style="color:var(--muted)">Ball odds from our data: Mega(gold) ${(pMega*100).toFixed(0)}%, Monsta ${(pMonsta*100).toFixed(0)}%. No bet here is +EV — that's the nature of the game.</span></div>`;
+  $('calcOut').innerHTML=html;
+}
+
+// admin Document Reviews (UI demo — reads local submissions; review API comes later)
+function renderReviews(){
+  let docs=[]; try{docs=JSON.parse(localStorage.getItem('cashy_docs'))||[];}catch(e){}
+  docs=docs.sort((a,b)=>b.ts-a.ts);
+  const el=$('reviews'); if(!el) return;
+  if(!docs.length){ el.innerHTML='<div class="note">No documents have been submitted yet.</div>'; return; }
+  const fmt=(b)=>b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';
+  const cls={'Pending review':'neutral','Approved':'good','Rejected':'bad'};
+  let h='<table style="width:100%"><thead><tr><th style="text-align:left">Document</th><th>From</th><th>Size</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+  for(const d of docs){
+    h+=`<tr><td style="text-align:left">${d.name}</td><td>${d.ownerName||d.owner}</td><td>${fmt(d.size)}</td>`+
+       `<td>${new Date(d.ts).toLocaleString()}</td>`+
+       `<td class="${cls[d.status]||'neutral'}">${d.status}</td>`+
+       `<td><button class="ghost" style="padding:3px 8px;font-size:12px" onclick="reviewDoc('${d.id}','Approved')">Approve</button> `+
+       `<button class="ghost" style="padding:3px 8px;font-size:12px" onclick="reviewDoc('${d.id}','Rejected')">Reject</button></td></tr>`;
+  }
+  el.innerHTML=h+'</tbody></table>';
+}
+function reviewDoc(id,status){
+  let docs=[]; try{docs=JSON.parse(localStorage.getItem('cashy_docs'))||[];}catch(e){}
+  const d=docs.find(x=>x.id===id); if(d){ d.status=status; localStorage.setItem('cashy_docs',JSON.stringify(docs)); renderReviews(); }
+  // TODO: API → PATCH /api/documents/:id {status}
+}
+window.reviewDoc=reviewDoc;
+
+function init(){
+  $('gridslot').addEventListener('change',()=>{const dt=$('date').value;buildGrid(dt?dowOf(dt):-1);});
+  $('go').addEventListener('click',runPredict);
+  $('today').addEventListener('click',()=>{$('date').value=D.meta.to;runPredict();});
+  $('method').addEventListener('change',runPredict);
+  $('backtest').addEventListener('click',()=>renderBacktest($('basis').value));
+  $('compare').addEventListener('click',renderCompare);
+  $('dreamgo').addEventListener('click',dreamLookup);
+  $('dream').addEventListener('keydown',(e)=>{if(e.key==='Enter')dreamLookup();});
+  $('calcGo').addEventListener('click',runCalc);
+  ['cBase','cB1','cB2'].forEach(id=>$(id).addEventListener('input',runCalc));
+  $('date').addEventListener('change',runPredict);
+  $('k').addEventListener('change',runPredict);
+  $('basis').addEventListener('change',runPredict);
+  $('refresh').addEventListener('click',async()=>{
+    const b=$('refresh'); b.textContent='refreshing…'; b.disabled=true;
+    try{ const r=await (await fetch('/api/update',{method:'POST'})).json();
+         if(r.ok){ await loadData(); b.textContent=`↻ +${r.added} new via ${r.source||'svl'} (latest ${r.latest})`; }
+         else { b.textContent = r.kind==='network' ? '↻ results host unreachable' : '↻ update failed';
+                if(r.hint) alert('Refresh failed: '+r.hint); }
+    }catch(e){ b.textContent='↻ failed'; }
+    setTimeout(()=>{b.textContent='↻ Refresh from server';b.disabled=false;},5000);
+  });
+  $('signout').addEventListener('click',()=>AUTH.signOut());
+  renderReviews();
+  loadData();
+}
+
+// admin guard: only admins see the predictor; users go to uploads, anon to login
+const SESSION = AUTH.session();
+if(!SESSION){ location.href='/login'; }
+else if(SESSION.role!=='admin'){ location.href='/upload'; }
+else { $('whoAmI').textContent = SESSION.name+' · admin'; init(); }
+</script>
+</body>
+</html>

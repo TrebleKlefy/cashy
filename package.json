@@ -1,0 +1,25 @@
+{
+  "name": "cashy",
+  "version": "1.0.0",
+  "description": "Cash Pot results API + day-of-week predictor UI, with auto-refresh after each draw.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "update": "node -e \"require('./lib/data').load(); require('./lib/data').update().then(r=>{console.log(r);process.exit(0)})\"",
+    "token": "node getToken.js",
+    "pm2": "pm2 start ecosystem.config.js",
+    "pm2:logs": "pm2 logs cashy",
+    "pm2:stop": "pm2 stop cashy"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "node-cron": "^3.0.3"
+  },
+  "optionalDependencies": {
+    "puppeteer-extra": "^3.2.3",
+    "puppeteer-extra-plugin-stealth": "^2.9.0"
+  }
+}

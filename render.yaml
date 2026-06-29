@@ -1,0 +1,20 @@
+# Render Blueprint — deploy with: Render Dashboard → New → Blueprint → pick this repo.
+# (Or create a Web Service manually with the same build/start commands.)
+services:
+  - type: web
+    name: cashy
+    runtime: node
+    plan: free            # bump to "starter" to stop the 15-min idle spin-down (so cron runs)
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+    # For updates that survive restarts/redeploys, add a paid persistent disk and point
+    # the data file at it (uncomment, then set DATA_DIR in lib/data.js to process.env.DATA_DIR):
+    # disk:
+    #   name: cashy-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

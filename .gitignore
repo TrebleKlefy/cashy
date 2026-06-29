@@ -1,0 +1,7 @@
+node_modules/
+logs/
+*.log
+.DS_Store
+# SVL bearer token is optional (last-resort source) and semi-secret — keep it out of git.
+# The primary (cashpotjamaica) + backup (cashpotresults.info) sources need no token.
+token.json

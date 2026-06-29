@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cashy — Sign in</title>
+<style>
+  :root{ --bg:#0e1117; --panel:#161b22; --line:#2b323c; --ink:#e6edf3; --muted:#8b949e;
+         --accent:#1f6feb; --gold:#d4a017; --red:#f85149; --green:#2ea043; }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:radial-gradient(1200px 600px at 50% -10%, #16203a 0%, var(--bg) 55%);color:var(--ink);font-size:14px}
+  .card{width:380px;max-width:92vw;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+        padding:26px 26px 22px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .brand .dot{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--gold),#b9860f);
+        display:grid;place-items:center;color:#1a1205;font-weight:800}
+  h1{font-size:18px;margin:0}
+  .sub{color:var(--muted);font-size:12.5px;margin:2px 0 18px}
+  .tabs{display:flex;background:#0d1117;border:1px solid var(--line);border-radius:9px;padding:4px;margin-bottom:18px}
+  .tabs button{flex:1;background:transparent;border:0;color:var(--muted);padding:8px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600}
+  .tabs button.active{background:var(--accent);color:#fff}
+  label{display:block;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 5px}
+  input{width:100%;background:#0d1117;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit}
+  input:focus{outline:none;border-color:var(--accent)}
+  .primary{width:100%;margin-top:20px;background:var(--accent);border:1px solid var(--accent);color:#fff;
+        padding:11px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer}
+  .primary:hover{filter:brightness(1.1)}
+  .msg{margin-top:14px;font-size:12.5px;min-height:16px}
+  .msg.err{color:var(--red)} .msg.ok{color:#56d364}
+  .hint{margin-top:16px;color:var(--muted);font-size:11.5px;text-align:center;line-height:1.6}
+  .hint code{background:#0d1117;border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ink)}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand"><div class="dot">C</div><h1>Cashy</h1></div>
+    <div class="sub" id="subtitle">Sign in to continue</div>
+
+    <div class="tabs">
+      <button id="tabSignin" class="active">Sign in</button>
+      <button id="tabSignup">Create account</button>
+    </div>
+
+    <!-- SIGN IN -->
+    <form id="signinForm">
+      <label for="si-email">Email</label>
+      <input id="si-email" type="email" autocomplete="username" placeholder="you@example.com">
+      <label for="si-pass">Password</label>
+      <input id="si-pass" type="password" autocomplete="current-password" placeholder="••••••••">
+      <button class="primary" type="submit">Sign in</button>
+      <div style="text-align:right;margin-top:10px"><a href="#" id="forgotLink" style="color:var(--accent);font-size:12px;text-decoration:none">Forgot password?</a></div>
+    </form>
+
+    <!-- FORGOT PASSWORD -->
+    <form id="forgotForm" class="hidden">
+      <label for="fp-email">Email</label>
+      <input id="fp-email" type="email" autocomplete="username" placeholder="you@example.com">
+      <button class="primary" type="submit">Send reset link</button>
+      <div style="text-align:center;margin-top:10px"><a href="#" id="backToSignin" style="color:var(--muted);font-size:12px;text-decoration:none">← Back to sign in</a></div>
+    </form>
+
+    <!-- SIGN UP -->
+    <form id="signupForm" class="hidden">
+      <label for="su-name">Full name</label>
+      <input id="su-name" type="text" autocomplete="name" placeholder="Jane Doe">
+      <label for="su-email">Email</label>
+      <input id="su-email" type="email" autocomplete="username" placeholder="you@example.com">
+      <label for="su-pass">Password</label>
+      <input id="su-pass" type="password" autocomplete="new-password" placeholder="at least 4 characters">
+      <button class="primary" type="submit">Create account</button>
+    </form>
+
+    <div class="msg" id="msg"></div>
+    <div class="hint">New users sign in as regular accounts and can upload documents for review.<br>
+      Demo admin: <code>admin@cashy.local</code> / <code>admin</code></div>
+  </div>
+
+<script src="/auth.js"></script>
+<script>
+  const $=(id)=>document.getElementById(id);
+  // if already signed in, skip the login screen
+  const existing = AUTH.session();
+  if (existing) location.href = AUTH.homeFor(existing.role);
+
+  function show(mode){
+    const inMode = mode==='signin';
+    $('tabSignin').classList.toggle('active', inMode);
+    $('tabSignup').classList.toggle('active', !inMode);
+    $('signinForm').classList.toggle('hidden', !inMode);
+    $('signupForm').classList.toggle('hidden', inMode);
+    $('forgotForm').classList.add('hidden');
+    $('subtitle').textContent = inMode ? 'Sign in to continue' : 'Create your account';
+    msg('','');
+  }
+  function showForgot(){
+    $('signinForm').classList.add('hidden'); $('signupForm').classList.add('hidden');
+    $('forgotForm').classList.remove('hidden');
+    $('subtitle').textContent='Reset your password'; msg('','');
+  }
+  function msg(text, kind){ const m=$('msg'); m.textContent=text; m.className='msg'+(kind?' '+kind:''); }
+
+  $('tabSignin').onclick=()=>show('signin');
+  $('tabSignup').onclick=()=>show('signup');
+  $('forgotLink').onclick=(e)=>{e.preventDefault();showForgot();};
+  $('backToSignin').onclick=(e)=>{e.preventDefault();show('signin');};
+  $('forgotForm').addEventListener('submit',(e)=>{
+    e.preventDefault();
+    try{ AUTH.requestPasswordReset($('fp-email').value);
+      msg('If an account exists for that email, a reset link has been sent.','ok');
+    }catch(err){ msg(err.message,'err'); }
+  });
+
+  $('signinForm').addEventListener('submit',(e)=>{
+    e.preventDefault();
+    try{ const u=AUTH.signIn($('si-email').value, $('si-pass').value);
+      msg('Signed in — redirecting…','ok'); setTimeout(()=>location.href=AUTH.homeFor(u.role),300);
+    }catch(err){ msg(err.message,'err'); }
+  });
+  $('signupForm').addEventListener('submit',(e)=>{
+    e.preventDefault();
+    try{ const u=AUTH.signUp({name:$('su-name').value,email:$('su-email').value,password:$('su-pass').value});
+      msg('Account created — redirecting…','ok'); setTimeout(()=>location.href=AUTH.homeFor(u.role),300);
+    }catch(err){ msg(err.message,'err'); }
+  });
+</script>
+</body>
+</html>
